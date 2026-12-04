@@ -3,10 +3,7 @@
 
 -- | Connection to a server
 --
--- Intended for qualified import.
---
--- > import Network.GRPC.Client.Connection (Connection, withConnection)
--- > import Network.GRPC.Client.Connection qualified as Connection
+-- Intended for unqualified import.
 module Network.GRPC.Client.Connection (
     -- * Definition
     Connection(..)
@@ -16,6 +13,7 @@ module Network.GRPC.Client.Connection (
   , ServerValidation(..)
   , SslKeyLog(..)
   , ConnParams(..)
+  , KeepAlive(..)
   , ReconnectPolicy(..)
   , ReconnectDecision(..)
   , Reconnect(..)
@@ -98,6 +96,13 @@ data ConnParams = ConnParams {
       -- | Action to run upon successful connection
     , connOnConnection :: OnConnection
 
+      -- | Keep-alive config
+      --
+      -- Disabled by default.
+      --
+      -- NOTE: 'Nothing' implies no idle timeout.
+    , connKeepAlive :: Maybe KeepAlive
+
       -- | Reconnection policy
       --
       -- NOTE: The default 'ReconnectPolicy' is 'DontReconnect', as per the
@@ -148,12 +153,40 @@ instance Default ConnParams where
         connCompression     = def
       , connDefaultTimeout  = Nothing
       , connOnConnection    = def
+      , connKeepAlive       = Nothing
       , connReconnectPolicy = def
       , connContentType     = Just ContentTypeDefault
       , connVerifyHeaders   = False
       , connInitCompression = Nothing
       , connHTTP2Settings   = def
       }
+
+{-------------------------------------------------------------------------------
+  Keep-alive
+-------------------------------------------------------------------------------}
+
+-- | Keep-alive ping configuration
+--
+-- Send a keep-alive ping every 'keepAliveInterval' seconds; the connection is
+-- closed when no frames are received on the connection within
+-- 'keepAliveAckWindow' seconds since the ping.
+--
+-- /NOTE:/ Keep-alive pings are sent regardless of whether any RPCs are active.
+-- Some servers do not allow this: @grpc-go@ servers, for example, by default
+-- allow at most one ping every 5 minutes while RPCs are active, but one every 2
+-- hours when there are none.
+--
+-- /NOTE:/ On 32-bit systems, 'keepAliveInterval' plus 'keepAliveAckWindow'
+-- must not exceed roughly 2100 seconds (35 mins); larger values overflow
+-- (after conversion to microseconds).
+data KeepAlive = KeepAlive{
+      -- | Interval between pings (seconds)
+      keepAliveInterval  :: Int
+
+      -- | Acknowledgement window (seconds)
+    , keepAliveAckWindow :: Int
+    }
+  deriving (Show)
 
 {-------------------------------------------------------------------------------
   Reconnection policy

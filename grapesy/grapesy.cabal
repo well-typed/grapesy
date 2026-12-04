@@ -205,9 +205,9 @@ library
   -- (regular tests, stress tests and interop tests).
   build-depends:
     , http2          == 5.4.14
-    , http-semantics >= 0.4 && < 0.5
-    , http2-tls      >= 0.5 && < 0.6
-    , network-run    >= 0.8 && < 0.9
+    , http-semantics >= 0.4   && < 0.5
+    , http2-tls      >= 0.5.5 && < 0.6
+    , network-run    >= 0.8   && < 0.9
 
   if(flag(patched-ghc-for-exception-debugging))
     cpp-options: -DPATCHED_GHC_FOR_EXCEPTION_DEBUGGING
@@ -269,6 +269,7 @@ test-suite test-grapesy
       Test.Sanity.EndOfStream
       Test.Sanity.FramesAfterReset
       Test.Sanity.Interop
+      Test.Sanity.KeepAlive
       Test.Sanity.Metadata
       Test.Sanity.NoIsLabel
       Test.Sanity.Reclamation
@@ -347,7 +348,6 @@ test-suite test-disconnect
       Test.Disconnect.Echo.Client
       Test.Disconnect.Echo.RPC
       Test.Disconnect.Echo.Server
-      Test.Disconnect.Keepalive
       Test.Disconnect.Util.Client
       Test.Disconnect.Util.Exception
       Test.Disconnect.Util.Process

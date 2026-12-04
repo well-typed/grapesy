@@ -7,13 +7,12 @@ module Network.GRPC.Client.StreamType.Conduit (
   , biDiStreaming
   ) where
 
-import Network.GRPC.Util.Imports
-
 import Control.Monad.Reader (ReaderT, lift)
 import Data.Conduit (ConduitT, yield, await)
 
 import Network.GRPC.Client.Connection
 import Network.GRPC.Client.StreamType.IO qualified as IO
+import Network.GRPC.Util.Imports
 
 {-------------------------------------------------------------------------------
   Conduits for different kinds of streaming types (communication patterns)

@@ -18,6 +18,7 @@ import Test.Sanity.Compression                qualified as Compression
 import Test.Sanity.EndOfStream                qualified as EndOfStream
 import Test.Sanity.FramesAfterReset           qualified as FramesAfterReset
 import Test.Sanity.Interop                    qualified as Interop
+import Test.Sanity.KeepAlive                  qualified as KeepAlive
 import Test.Sanity.Metadata                   qualified as Metadata
 import Test.Sanity.NoIsLabel                  qualified as NoIsLabel
 import Test.Sanity.Reclamation                qualified as Reclamation
@@ -50,6 +51,7 @@ main = do
           , Cancellation.tests
           , Trailers.tests
           , FramesAfterReset.tests
+          , KeepAlive.tests
           ]
       , testGroup "Regression" [
             Issue102.tests
