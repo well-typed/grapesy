@@ -3,10 +3,7 @@
 
 -- | Connection to a server
 --
--- Intended for qualified import.
---
--- > import Network.GRPC.Client.Connection (Connection, withConnection)
--- > import Network.GRPC.Client.Connection qualified as Connection
+-- Intended for unqualified import.
 module Network.GRPC.Client.Connection (
     -- * Definition
     Connection(..)
@@ -16,6 +13,7 @@ module Network.GRPC.Client.Connection (
   , ServerValidation(..)
   , SslKeyLog(..)
   , ConnParams(..)
+  , KeepAlive(..)
   , ReconnectPolicy(..)
   , ReconnectDecision(..)
   , Reconnect(..)
@@ -98,6 +96,13 @@ data ConnParams = ConnParams {
       -- | Action to run upon successful connection
     , connOnConnection :: OnConnection
 
+      -- | Keep-alive config
+      --
+      -- Disabled by default.
+      --
+      -- NOTE: 'Nothing' implies no idle timeout.
+    , connKeepAlive :: Maybe KeepAlive
+
       -- | Reconnection policy
       --
       -- NOTE: The default 'ReconnectPolicy' is 'DontReconnect', as per the
@@ -148,12 +153,46 @@ instance Default ConnParams where
         connCompression     = def
       , connDefaultTimeout  = Nothing
       , connOnConnection    = def
+      , connKeepAlive       = Nothing
       , connReconnectPolicy = def
       , connContentType     = Just ContentTypeDefault
       , connVerifyHeaders   = False
       , connInitCompression = Nothing
       , connHTTP2Settings   = def
       }
+
+{-------------------------------------------------------------------------------
+  Keep-alive
+-------------------------------------------------------------------------------}
+
+-- | Keep-alive ping configuration
+--
+-- Sends a ping every 'keepAliveInterval' seconds, and closes the connection
+-- if the server does not respond within 'keepAliveAckWindow' seconds.
+--
+-- For example, @KeepAlive{keepAliveInterval = 360, keepAliveAckWindow = 5}@
+-- checks every 6 minutes whether the server is still alive, and considers it
+-- dead if it does not respond within 5 seconds.
+--
+-- /NOTE:/ Keep-alive pings are sent regardless of whether any RPCs are active.
+-- Some servers do not allow this: @grpc-go@ servers, for example, by default
+-- allow at most one ping every 5 minutes while RPCs are active, but one every 2
+-- hours when there are none, and close the connection (GOAWAY
+-- @ENHANCE_YOUR_CALM@, @"too_many_pings"@) after a few violations. With default
+-- settings, such a server would therefore close an idle connection using the
+-- configuration in the example above.
+--
+-- /NOTE:/ On 32-bit systems, 'keepAliveInterval' plus 'keepAliveAckWindow'
+-- must not exceed roughly 2100 seconds (35 mins); larger values overflow
+-- (after conversion to microseconds).
+data KeepAlive = KeepAlive{
+      -- | Interval between pings (seconds, @> 0@)
+      keepAliveInterval :: Int
+
+      -- | Acknowledgement window (seconds, @> 0@)
+    , keepAliveAckWindow :: Int
+    }
+  deriving (Show)
 
 {-------------------------------------------------------------------------------
   Reconnection policy

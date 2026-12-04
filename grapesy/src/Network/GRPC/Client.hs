@@ -7,17 +7,18 @@ module Network.GRPC.Client (
   , openConnection
   , closeConnection
 
-    -- ** Reconnection policy
+    -- ** Connection parameters
+  , Scheme(..)
+  , Address(..)
+  , KeepAlive(..)
+
+    -- *** Reconnection policy
   , ReconnectPolicy(..)
   , ReconnectDecision(..)
   , Reconnect(..)
   , OnConnection(..)
   , ReconnectTo(..)
   , exponentialBackoff
-
-    -- ** Connection parameters
-  , Scheme(..)
-  , Address(..)
 
     -- ** Secure connection (TLS)
   , ServerValidation(..)
