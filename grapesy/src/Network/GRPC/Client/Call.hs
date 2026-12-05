@@ -34,8 +34,6 @@ module Network.GRPC.Client.Call (
   , recvInitialResponse
   ) where
 
-import Network.GRPC.Util.Imports
-
 import Control.Concurrent
 import Control.Concurrent.STM (STM)
 import Control.Concurrent.STM qualified as STM
@@ -47,8 +45,7 @@ import Data.IORef
 import Data.Text qualified as Text
 import GHC.IO (unsafeUnmask)
 
-import Network.GRPC.Client.Connection (Connection, ConnParams(..))
-import Network.GRPC.Client.Connection qualified as Connection
+import Network.GRPC.Client.Connection
 import Network.GRPC.Client.Session
 import Network.GRPC.Common.Compression qualified as Compression
 import Network.GRPC.Common.Exception
@@ -57,6 +54,7 @@ import Network.GRPC.Common.StreamElem (StreamElem(..))
 import Network.GRPC.Common.StreamElem qualified as StreamElem
 import Network.GRPC.Spec.Util.HKD qualified as HKD
 import Network.GRPC.Util.GHC
+import Network.GRPC.Util.Imports
 import Network.GRPC.Util.Session.API qualified as Session
 import Network.GRPC.Util.Session.Channel qualified as Session
 import Network.GRPC.Util.Session.Client qualified as Session
@@ -161,8 +159,8 @@ startRPC :: forall rpc.
   -> CallParams rpc
   -> IO (Call rpc, Session.CancelRequest)
 startRPC conn _ callParams = do
-    (connClosed, connToServer) <- Connection.getConnectionToServer conn
-    cOut     <- Connection.getOutboundCompression conn
+    (connClosed, connToServer) <- getConnectionToServer conn
+    cOut     <- getOutboundCompression conn
     metadata <- buildMetadataIO $ callRequestMetadata callParams
     let flowStart :: Session.FlowStart (ClientOutbound rpc)
         flowStart = Session.FlowStartRegular $ OutboundHeaders {
@@ -274,8 +272,7 @@ startRPC conn _ callParams = do
     onCancellation <- newIORef throwM
     return (Call channel onCancellation, cancelRequest)
   where
-    connParams :: ConnParams
-    connParams = Connection.connParams conn
+    Connection{connParams} = conn
 
     requestHeaders :: Maybe Compression -> [CustomMetadata] -> RequestHeaders
     requestHeaders cOut metadata = RequestHeaders{

@@ -5,6 +5,7 @@ module Test.Util.RawTestServer
 
     -- * Abstract response type
   , Response(..)
+  , emptyGrpcResponse
   , asciiHeader
   , utf8Header
   ) where
@@ -17,12 +18,12 @@ import Data.ByteString.Lazy qualified as BS.Lazy
 import Data.ByteString.Lazy qualified as Lazy (ByteString)
 import Data.ByteString.UTF8 qualified as BS.Strict.UTF8
 import Data.String (fromString)
+import Network.HTTP.Types qualified as HTTP
 import Network.HTTP2.Server qualified as HTTP2
 
 import Network.GRPC.Client qualified as Client
 import Network.GRPC.Common
 import Network.GRPC.Server.Run
-import Network.HTTP.Types qualified as HTTP
 
 {-------------------------------------------------------------------------------
   Raw test server
@@ -87,8 +88,8 @@ data Response = Response {
     }
   deriving stock (Show)
 
-instance Default Response where
-  def = Response {
+emptyGrpcResponse :: Response
+emptyGrpcResponse = Response {
         responseStatus   = HTTP.ok200
       , responseHeaders  = [ asciiHeader "content-type" "application/grpc" ]
       , responseBody     = BS.Strict.empty

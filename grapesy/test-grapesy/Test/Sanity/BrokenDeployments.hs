@@ -88,7 +88,7 @@ test_statusNon200 = respondWith (\_reqBody -> response) $ \addr -> do
         assertFailure $ "Unexpected response: " ++ show mResp
   where
     response :: Response
-    response = def {
+    response = emptyGrpcResponse {
           responseStatus = HTTP.badRequest400
         }
 
@@ -110,7 +110,7 @@ test_statusNon200Body = respondWith (\_reqBody -> response) $ \addr -> do
         assertFailure $ "Unexpected response: " ++ show mResp
   where
     response :: Response
-    response = def {
+    response = emptyGrpcResponse {
           responseStatus = HTTP.badRequest400
         , responseBody   = BS.Strict.Char8.pack customError
         }
@@ -136,19 +136,19 @@ test_invalidContentType response = respondWith (\_reqBody -> response) $ \addr -
         assertFailure $ "Unexpected response: " ++ show mResp
 
 test_nonGrpcContentTypeRegular :: Assertion
-test_nonGrpcContentTypeRegular = test_invalidContentType def {
+test_nonGrpcContentTypeRegular = test_invalidContentType emptyGrpcResponse {
       responseHeaders = [
           asciiHeader "content-type" "someInvalidContentType"
         ]
     }
 
 test_missingContentTypeRegular :: Assertion
-test_missingContentTypeRegular = test_invalidContentType def {
+test_missingContentTypeRegular = test_invalidContentType emptyGrpcResponse {
       responseHeaders = [ ]
     }
 
 test_nonGrpcContentTypeTrailersOnly :: Assertion
-test_nonGrpcContentTypeTrailersOnly = test_invalidContentType def {
+test_nonGrpcContentTypeTrailersOnly = test_invalidContentType emptyGrpcResponse {
       responseHeaders = [
           asciiHeader "grpc-status" "0"
         , asciiHeader "content-type" "someInvalidContentType"
@@ -156,7 +156,7 @@ test_nonGrpcContentTypeTrailersOnly = test_invalidContentType def {
     }
 
 test_missingContentTypeTrailersOnly :: Assertion
-test_missingContentTypeTrailersOnly = test_invalidContentType def {
+test_missingContentTypeTrailersOnly = test_invalidContentType emptyGrpcResponse {
       responseHeaders = [
           asciiHeader "grpc-status" "0"
         ]
@@ -183,7 +183,7 @@ test_omitStatus = respondWith (\_reqBody -> response) $ \addr -> do
         assertFailure $ "Unexpected response: " ++ show mResp
   where
     response :: Response
-    response = def {
+    response = emptyGrpcResponse {
           responseTrailers = [
               asciiHeader "grpc-message" "Message but no status"
             ]
@@ -204,7 +204,7 @@ test_omitStatusMessage = respondWith (\_reqBody -> response) $ \addr -> do
         assertFailure $ "Unexpected response: " ++ show mResp
   where
     response :: Response
-    response = def {
+    response = emptyGrpcResponse {
           responseTrailers = [
               asciiHeader "grpc-status" "0"
             ]
@@ -227,7 +227,7 @@ test_omitAllTrailers = respondWith (\_reqBody -> response) $ \addr -> do
         assertFailure $ "Unexpected response: " ++ show mResp
   where
     response :: Response
-    response = def {
+    response = emptyGrpcResponse {
           responseTrailers = []
         }
 
@@ -260,7 +260,7 @@ test_invalidStatusMessage = respondWith (\_reqBody -> response) $ \addr -> do
         assertFailure $ "Unexpected response: " ++ show mResp
   where
     response :: Response
-    response = def {
+    response = emptyGrpcResponse {
           responseTrailers = [
               asciiHeader "grpc-status" "13" -- 'GrpcInternal'
             , asciiHeader "grpc-message" someInvalidMessage
@@ -297,7 +297,7 @@ test_invalidRequestMetadata = respondWith (\_reqBody -> response) $ \addr -> do
     connParams' = def { Client.connVerifyHeaders = False }
 
     response :: Response
-    response = def {
+    response = emptyGrpcResponse {
           responseHeaders = [
               asciiHeader "content-type" "application/grpc"
             , utf8Header "some-custom-header" someInvalidMetadata
@@ -327,7 +327,7 @@ test_invalidTrailerMetadata = respondWith (\_reqBody -> response) $ \addr -> do
         assertFailure $ "Unexpected response: " ++ show mResp
   where
     response :: Response
-    response = def {
+    response = emptyGrpcResponse {
           responseTrailers = [
               asciiHeader "grpc-status" "0"
             , utf8Header "some-custom-trailer" someInvalidMetadata
@@ -419,7 +419,7 @@ test_serverIgnoresTimeout = respondWithIO (\_reqBody -> response) $ \addr -> do
     response :: IO Response
     response = do
         threadDelay 10_000_000
-        return def
+        return emptyGrpcResponse
 
     callParams :: Client.CallParams Ping
     callParams = def {

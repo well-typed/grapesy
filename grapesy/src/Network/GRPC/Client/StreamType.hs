@@ -18,15 +18,14 @@ module Network.GRPC.Client.StreamType (
   , rpcWith
   ) where
 
-import Network.GRPC.Util.Imports
-
 import Control.Monad.Catch (MonadMask)
 import Control.Monad.Reader (ReaderT, ask)
 
 import Network.GRPC.Client.Call
 import Network.GRPC.Client.Connection
-import Network.GRPC.Common.StreamElem (StreamElem(..))
 import Network.GRPC.Common.NextElem qualified as NextElem
+import Network.GRPC.Common.StreamElem (StreamElem(..))
+import Network.GRPC.Util.Imports
 
 {------------------------------------------------------------------------------
   Constructing client handlers (used internally only)

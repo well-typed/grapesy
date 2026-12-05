@@ -27,13 +27,10 @@ module Network.GRPC.Client.Run (
   , updateConnectionMeta
   ) where
 
-import Network.GRPC.Client.Connection
-
-import Network.GRPC.Util.Imports
-
 import Control.Concurrent
 import Control.Concurrent.STM (TVar, TMVar)
 import Control.Concurrent.STM qualified as STM
+import Control.Exception (uninterruptibleMask_)
 import Control.Monad (forever)
 import Network.HPACK qualified as HPACK
 import Network.HTTP2.Client qualified as HTTP2.Client
@@ -42,14 +39,16 @@ import Network.Run.TCP qualified as Run
 import Network.Socket (Socket, AddrInfo, StructLinger (..), SocketOption (..), SockOptValue (..))
 import Network.Socket qualified as Socket
 import Network.TLS (TLSException)
+import System.TimeManager qualified as TimeManager
 
+import Network.GRPC.Client.Connection
 import Network.GRPC.Client.Meta qualified as Meta
 import Network.GRPC.Common.Exception
 import Network.GRPC.Common.HTTP2Settings
 import Network.GRPC.Util.GHC
+import Network.GRPC.Util.Imports
 import Network.GRPC.Util.Session.Client qualified as Session
 import Network.GRPC.Util.TLS qualified as Util.TLS
-import Control.Exception (uninterruptibleMask_)
 
 {-------------------------------------------------------------------------------
   Open a new connection
@@ -317,7 +316,7 @@ connectSocket :: ConnParams -> Attempt -> String -> Socket -> IO ()
 connectSocket connParams attempt connAuthority sock =
     bracket allocConfig HTTP2.Client.freeSimpleConfig $ \conf            ->
     HTTP2.Client.run clientConfig conf                $ \sendRequest aux ->
-    withKeepAlive aux connHTTP2Settings               $ do
+    withKeepAlive aux connKeepAlive                   $ do
       let conn = Session.ConnectionToServer sendRequest
       atomically $
         STM.writeTVar (attemptState attempt) $
@@ -325,15 +324,19 @@ connectSocket connParams attempt connAuthority sock =
       runOnConnection $ attemptOnConnection attempt
       takeMVar $ attemptOutOfScope attempt
   where
-    ConnParams{connHTTP2Settings} = connParams
+    ConnParams{connHTTP2Settings, connKeepAlive} = connParams
 
+    -- See also 'withKeepAlive'.
     allocConfig :: IO HTTP2.Client.Config
-    allocConfig =
-        case http2ClientIdleTimeout connHTTP2Settings of
-          Nothing ->
-            HTTP2.Client.allocSimpleConfig  sock writeBufferSize
-          Just timeout ->
-            HTTP2.Client.allocSimpleConfig' sock writeBufferSize timeout
+    allocConfig = do
+        conf <- HTTP2.Client.allocSimpleConfig sock writeBufferSize
+        mgr  <- case connKeepAlive of
+                  Nothing ->
+                    -- By default, do not use idle timeout
+                    return TimeManager.defaultManager
+                  Just ka ->
+                    TimeManager.initialize (keepAliveTimeout ka * 1_000_000)
+        return conf { HTTP2.Client.confTimeoutManager = mgr }
 
     settings :: HTTP2.Client.Settings
     settings = HTTP2.Client.defaultSettings {
@@ -385,6 +388,8 @@ connectSecure connParams attempt validation sslKeyLog addr = do
                 http2StreamWindowSize connHTTP2Settings
             , HTTP2.TLS.Client.settingsConnectionWindowSize = fromIntegral $
                 http2ConnectionWindowSize connHTTP2Settings
+            , HTTP2.TLS.Client.settingsTimeout =
+                maybe 0 keepAliveTimeout connKeepAlive
             }
 
         clientConfig :: HTTP2.Client.ClientConfig
@@ -398,15 +403,16 @@ connectSecure connParams attempt validation sslKeyLog addr = do
           settings
           (addressHost addr)
           (addressPort addr)
-        $ \sendRequest _aux -> do
-      let conn = Session.ConnectionToServer sendRequest
-      atomically $
-        STM.writeTVar (attemptState attempt) $
-          ConnectionReady (attemptClosed attempt) conn
-      runOnConnection $ attemptOnConnection attempt
-      takeMVar $ attemptOutOfScope attempt
+        $ \sendRequest aux ->
+      withKeepAlive aux connKeepAlive $ do
+        let conn = Session.ConnectionToServer sendRequest
+        atomically $
+          STM.writeTVar (attemptState attempt) $
+            ConnectionReady (attemptClosed attempt) conn
+        runOnConnection $ attemptOnConnection attempt
+        takeMVar $ attemptOutOfScope attempt
   where
-    ConnParams{connHTTP2Settings} = connParams
+    ConnParams{connHTTP2Settings, connKeepAlive} = connParams
 
 -- | Authority
 --
@@ -453,25 +459,31 @@ overrideRateLimits connParams clientConfig = clientConfig {
 
 -- | Spawn keep-alive thread, if needed
 --
--- See 'http2ClientKeepAlivePingInterval'.
-withKeepAlive :: HTTP2.Client.Aux -> HTTP2Settings -> IO r -> IO r
-withKeepAlive aux settings k =
-    case http2ClientKeepAlivePingInterval settings of
-      Nothing -> k
-      Just i  -> bracket (spawn i) kill $ \_ -> k
+-- This is internal API: the ping thread is only meaningful alongside the
+-- corresponding idle timeout ('allocConfig' for insecure connections,
+-- 'HTTP2.TLS.Client.settingsTimeout' for secure ones).
+withKeepAlive :: HTTP2.Client.Aux -> Maybe KeepAlive -> IO r -> IO r
+withKeepAlive _   Nothing   k = k
+withKeepAlive aux (Just ka) k = bracket spawn kill $ \_ -> k
   where
     -- bracket's resource allocation happens with exceptions masked
-    spawn :: Int -> IO ThreadId
-    spawn interval =
+    spawn :: IO ThreadId
+    spawn =
         forkIOWithUnmask $ \unmask -> unmask $ do
           labelThisThread "grapesy:client:keepalive"
           forever $ do
-            threadDelay interval
+            threadDelay (keepAliveInterval ka * 1_000_000)
             HTTP2.Client.auxSendPing aux
 
     -- killThread is itself interruptible
     kill :: ThreadId -> IO ()
     kill = uninterruptibleMask_ . killThread
+
+-- | Total idle timeout (seconds)
+--
+-- The interval until the next ping, plus the ack window.
+keepAliveTimeout :: KeepAlive -> Int
+keepAliveTimeout ka = keepAliveInterval ka + keepAliveAckWindow ka
 
 {-------------------------------------------------------------------------------
   Auxiliary http2

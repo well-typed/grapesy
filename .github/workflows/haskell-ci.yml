@@ -8,9 +8,9 @@
 #
 # For more information, see https://github.com/haskell-CI/haskell-ci
 #
-# version: 0.19.20261010
+# version: 0.19.20261203
 #
-# REGENDATA ("0.19.20261010",["github","cabal.project"])
+# REGENDATA ("0.19.20261203",["github","cabal.project"])
 #
 name: Haskell-CI
 on:
@@ -303,9 +303,6 @@ jobs:
             allow-newer: aeson:tagged
             allow-newer: cborg:base
             allow-newer: cborg:containers
-            allow-newer: diagrams-lib:base
-            allow-newer: diagrams-lib:containers
-            allow-newer: diagrams-postscript:base
             allow-newer: indexed-traversable-instances:tagged
             allow-newer: lens-family:containers
             allow-newer: lens-family-core:containers
@@ -313,7 +310,7 @@ jobs:
             allow-newer: semialign:tagged
             allow-newer: serialise:base
             allow-newer: serialise:containers
-            allow-newer: statestack:base
+            allow-newer: serialise:time
 
           package grpc-spec
             ghc-options: -Werror

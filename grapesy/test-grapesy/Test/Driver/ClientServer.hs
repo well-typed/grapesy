@@ -498,11 +498,12 @@ runTestClient cfg firstTestFailure pathOrPort clientRun = do
 
     let clientParams :: Client.ConnParams
         clientParams = Client.ConnParams {
-              connCompression           = clientCompr cfg
-            , connInitCompression       = clientInitCompr cfg
-            , connDefaultTimeout        = Nothing
-            , connVerifyHeaders         = True
-            , connHTTP2Settings         = defaultHTTP2Settings
+              connCompression     = clientCompr cfg
+            , connInitCompression = clientInitCompr cfg
+            , connDefaultTimeout  = Nothing
+            , connVerifyHeaders   = True
+            , connHTTP2Settings   = defaultHTTP2Settings
+            , connKeepAlive       = Nothing
 
               -- Content-type
             , connContentType =
