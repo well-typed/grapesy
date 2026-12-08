@@ -10,15 +10,13 @@ module Network.GRPC.Client.Session (
   , InvalidTrailers(..)
   ) where
 
-import Network.GRPC.Util.Imports
-
 import Network.HTTP.Types qualified as HTTP
 
-import Network.GRPC.Client.Connection (Connection, ConnParams(..))
-import Network.GRPC.Client.Connection qualified as Connection
+import Network.GRPC.Client.Connection
 import Network.GRPC.Common.Compression qualified as Compr
 import Network.GRPC.Common.Exception
 import Network.GRPC.Common.Headers
+import Network.GRPC.Util.Imports
 import Network.GRPC.Util.Session.API
 import Network.GRPC.Util.Session.Client
 
@@ -108,7 +106,7 @@ instance SupportsClientRpc rpc => InitiateSession (ClientSession rpc) where
           case verifyAllIf connVerifyHeaders responseHeaders of
             Left  err  -> throwIO $ CallSetupInvalidResponseHeaders err
             Right hdrs -> do
-              Connection.updateConnectionMeta conn responseHeaders
+              updateConnectionMeta conn responseHeaders
               cIn <- getCompression $ requiredResponseCompression hdrs
               return $ FlowStartRegular $ InboundHeaders {
                   inbHeaders     = responseHeaders
@@ -118,7 +116,7 @@ instance SupportsClientRpc rpc => InitiateSession (ClientSession rpc) where
       ConnParams{
           connCompression
         , connVerifyHeaders
-        } = Connection.connParams conn
+        } = connParams conn
 
       getCompression :: Maybe CompressionId -> IO Compression
       getCompression Nothing    = return noCompression

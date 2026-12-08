@@ -1,5 +1,18 @@
 # Revision history for grapesy
 
+## 1.3.0 -- 2026-12-08
+
+* Client connections no longer close after 30s without receiving any frames.
+  Previously `http2`'s default idle timeout applied to insecure connections
+  (and, with `http2-tls < 0.5.5`, to secure connections) unless overridden.
+* Keep-alive configuration has moved from `HTTP2Settings` to `ConnParams`.
+  _Note:_ values are now specified in seconds, rather than microseconds.
+* Idle timeouts without keep-alive pings are no longer supported.
+* Keep-alive now also works for secure (TLS) connections.
+* Require `http2-tls >= 0.5.5`.
+* Use `http2-5.4.14`.
+* Bump version bounds.
+
 ## 1.2.3 -- 2026-11-06
 
 * Update haddocks for `withRPC` for the changes made in 1.2.0 [#391]

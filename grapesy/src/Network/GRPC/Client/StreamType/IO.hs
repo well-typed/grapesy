@@ -10,11 +10,11 @@ module Network.GRPC.Client.StreamType.IO (
   , biDiStreaming
   ) where
 
-import Network.GRPC.Util.Imports
 import Control.Monad.Reader (ReaderT, runReaderT, lift)
 
 import Network.GRPC.Client.Connection
 import Network.GRPC.Client.StreamType.CanCallRPC qualified as CanCallRPC
+import Network.GRPC.Util.Imports
 
 {-------------------------------------------------------------------------------
   Run client handlers
